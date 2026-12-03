@@ -17,8 +17,9 @@
        assets are immutable for a year,
      - emits sw.js, a service worker precaching the whole deck so one online
        visit keeps it presentable offline,
-     - renders og.png (link previews) from the built deck itself, which
-       doubles as a smoke test that dist/ actually runs.
+     - copies deploy/og.png, the link-preview card, into dist/; without that
+       file it renders og.png from the built deck itself, which doubles as a
+       smoke test that dist/ actually runs.
 
    The same fragment baking also feeds the portable build (--portable), which
    emits one self-contained portable/tgdataset2-deck.html: CSS, JS, fonts and
@@ -162,7 +163,10 @@ async function buildIndex({ css, js, slides, og }) {
     `<meta property="og:url" content="${SITE_URL}/">`,
     `<meta property="og:title" content="${TITLE}">`,
     `<meta property="og:description" content="${DESC}">`,
+    '<meta name="author" content="Gabriel Alonso Bustamante">',
     og ? `<meta property="og:image" content="${SITE_URL}/og.png">` : '',
+    og === 'card' ? '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">' : '',
+    og === 'card' ? `<meta property="og:image:alt" content="Thesis defence slides: the title slide, where the people in the defence join a Telegram group.">` : '',
     `<meta name="twitter:card" content="${og ? 'summary_large_image' : 'summary'}">`,
   ].filter(Boolean).join('\n');
 
@@ -314,8 +318,16 @@ const { css, js, outputs } = await buildAssets();
 const slides = await bakeSlides();
 await fs.writeFile(path.join(OUT, 'index.html'), await buildIndex({ css, js, slides: slides.html, og: false }));
 
-const og = process.env.SKIP_OG ? false : await renderOg();
-if (og) await fs.writeFile(path.join(OUT, 'index.html'), await buildIndex({ css, js, slides: slides.html, og: true }));
+// deploy/og.png, the link-preview card in tintan.do's style, wins when it is there; the
+// headless render of the deck is the fallback.
+const CARD = path.join(HERE, 'og.png');
+const hasCard = await fs.access(CARD).then(() => true, () => false);
+let og = false;
+if (!process.env.SKIP_OG) {
+  if (hasCard) { await fs.copyFile(CARD, path.join(OUT, 'og.png')); og = 'card'; }
+  else og = (await renderOg()) && 'render';
+}
+if (og) await fs.writeFile(path.join(OUT, 'index.html'), await buildIndex({ css, js, slides: slides.html, og }));
 
 /* the PDF is the emergency deck; ship it at /deck.pdf when it has been exported */
 let hasPdf = true;
