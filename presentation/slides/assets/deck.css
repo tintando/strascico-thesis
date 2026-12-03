@@ -151,6 +151,7 @@ body.norail #rail, .fs #rail { display: none; }
 #themes button[data-t="night"]::before   { background: #75BFB5; }
 #themes button.on, #ratio button.on { background: var(--rail-active); color: var(--rail-active-ink); }
 #rail footer .hint { font: 400 10px var(--mono); color: var(--rail-sub); }
+#rail footer .credit a { color: inherit; }
 
 /* ---- PDF export: a tick box per row + all/none/export in the footer ---- */
 .row .sel {
